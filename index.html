@@ -1,0 +1,1451 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D JS Maps API MCP Maps MapApp</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Google+Sans+Text" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@200..900&display=swap" />
+    <script type="importmap">
+      {
+        "imports": {
+          "dompurify": "https://esm.sh/dompurify@3.2.6",
+          "@modelcontextprotocol/sdk/": "https://esm.sh/@modelcontextprotocol/sdk@1.22.0/dist/esm/",
+          "zod": "https://esm.sh/zod@3.25.76",
+          "highlight.js": "https://esm.sh/highlight.js@11.11.1",
+          "lit/": "https://esm.sh/lit@3.3.2/",
+          "lit": "https://esm.sh/lit@3.3.2",
+          "marked": "https://esm.sh/marked@15.0.12",
+          "marked-highlight": "https://esm.sh/marked-highlight@2.2.3",
+          "@googlemaps/js-api-loader": "https://esm.sh/@googlemaps/js-api-loader@1.16.10"
+        }
+      }
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        height: 100%;
+        display: flex;
+        font-family: 'Google Sans Text', 'Google Sans', sans-serif;
+      }
+
+      body {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        margin: 0;
+        overflow: hidden;
+
+        --color-bg: light-dark(#fff, #000);
+        --color-text: light-dark(#000, #fff);
+
+        --color-inv-bg: light-dark(#000, #fff);
+        --color-inv-text: light-dark(#fff, #000);
+        --color-inv-bg2: light-dark(#333, #aaa);
+        --color-inv-text2: light-dark(#ccc, #222);
+
+        --color-accent: light-dark(#000, #fff);
+        --color-accent2: light-dark(#444, #ccc);
+        --color-accent-disabled: light-dark(#aaa, #aaa);
+        --color-accent-text: light-dark(#fff, #000);
+        --color-sidebar-border: light-dark(#ddd, #333);
+
+        --color-bg2: light-dark(#f0f0f0, #333);
+        --color-text2: light-dark(#333, #f0f0f0);
+        --color-bg3: light-dark(#dadada, #4b4b4b);
+        --color-text3: light-dark(#333, #f0f0f0);
+
+        background-color: var(--color-bg);
+        color: var(--color-text);
+
+        --code-bg: #222;
+        --code-text: #ccc;
+
+        --code-editor-bg: var(--color-bg2);
+        --code-editor-text: var(--color-text2);
+
+        --color-error-bg: #ff3326;
+        --color-error-text: #000;
+      }
+
+      ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: light-dark(rgba(170, 170, 170, 0.7), rgba(130, 130, 130, 0.7));
+        border-radius: 6px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      ::-webkit-scrollbar-corner {
+        background: transparent;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      #root,
+      .gdm-map-app {
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      .gdm-map-app {
+        display: flex;
+        flex-direction: row-reverse;
+        flex: 1;
+        border-top: none;
+      }
+
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        width: 35%;
+        min-width: 300px;
+        max-width: 450px;
+        height: 100vh;
+        overflow: hidden;
+        border-right: 1px solid var(--color-sidebar-border, #ddd);
+        flex-shrink: 0;
+      }
+
+      .selector {
+        display: flex;
+        flex-direction: row;
+        flex: 0;
+        padding: 0 1em;
+        border-bottom: 1px solid var(--color-sidebar-border, #ddd);
+        flex-shrink: 0;
+      }
+
+      .selector button {
+        display: flex;
+        gap: 5px;
+        border: none;
+        outline: none;
+        cursor: pointer;
+        padding: 14px 16px;
+        transition: 0.3s;
+        border-bottom: 4px solid transparent;
+        background: transparent;
+        align-items: center;
+        justify-content: center;
+        color: var(--color-text);
+      }
+
+      .selector button:hover {
+        background-color: var(--color-bg2);
+        color: var(--color-text2);
+      }
+
+      .selected-tab,
+      .selector button.active {
+        background: transparent;
+        border-bottom: 4px solid var(--color-accent, #000) !important;
+      }
+
+      .tabcontent {
+        display: none;
+      }
+
+      .showtab {
+        display: flex !important;
+        flex-direction: column;
+        flex: 1;
+        overflow: hidden;
+      }
+
+      .footer {
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+      }
+
+      .main-container {
+        display: flex;
+        flex: 1;
+        height: 100vh;
+        flex-direction: column;
+        overflow: hidden;
+        position: relative;
+      }
+
+      #mapContainer {
+        flex-grow: 1;
+        height: 100%;
+        width: 100%;
+        background-color: #e0e0e0;
+      }
+
+      .map-error-message {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background-color: rgba(0, 0, 0, 0.75);
+        color: white;
+        padding: 20px;
+        border-radius: 8px;
+        text-align: center;
+        z-index: 1000;
+        white-space: pre-wrap;
+      }
+
+      .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        overflow-x: hidden;
+        display: flex;
+        flex-direction: column;
+        gap: 1.25em;
+        padding: 8px;
+        scroll-behavior: smooth;
+        padding-top: 1.5em;
+      }
+
+      .chat-messages * {
+        overflow-anchor: none;
+      }
+
+      #chatStatus {
+        background: var(--color-bg2, #f0f0f0);
+        padding: 0.5em 1em;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        font-weight: bold;
+        font-size: 0.9em;
+        border-top: 1px solid var(--color-sidebar-border);
+        flex-shrink: 0;
+      }
+
+      #chatStatus svg {
+        margin-right: 10px;
+      }
+
+      @keyframes rotating {
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .rotating {
+        animation: rotating 1s linear infinite;
+      }
+
+      #inputArea {
+        display: flex;
+        align-items: center;
+        padding: 10px 15px;
+        border-top: 1px solid var(--color-sidebar-border);
+        height: auto;
+        min-height: 60px;
+        flex-shrink: 0;
+      }
+
+      #messageInput {
+        flex-grow: 1;
+        padding: 10px 16px;
+        border: 1px solid var(--color-sidebar-border);
+        border-radius: 20px;
+        margin-right: 10px;
+        font-size: 1em;
+        background: var(--color-bg2);
+        color: var(--color-text2);
+        line-height: 1.4;
+        height: auto;
+        min-height: 40px;
+      }
+
+      #messageInput:focus {
+        outline: 1px solid var(--color-accent, inherit);
+        border-color: var(--color-accent);
+      }
+
+      #sendButton {
+        padding: 0;
+        width: 40px;
+        height: 40px;
+        background-color: var(--color-accent, inherit);
+        color: var(--color-accent-text, inherit);
+        border: none;
+        border-radius: 50%;
+        cursor: pointer;
+        font-size: 1em;
+        transition: background-color 0.2s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      #sendButton svg {
+        width: 24px;
+        height: 24px;
+      }
+
+      #sendButton:hover {
+        background-color: var(--color-accent2, #ddd);
+      }
+
+      #sendButton.disabled {
+        background-color: var(--color-accent-disabled, #ccc);
+        cursor: not-allowed;
+      }
+
+      .watermark {
+        text-align: center;
+        font-size: 11px;
+        color: var(--color-text2);
+        opacity: 0.6;
+        padding: 4px 12px 8px;
+        letter-spacing: 0.02em;
+        user-select: none;
+      }
+
+      #anchor {
+        overflow-anchor: auto;
+        padding-top: 45px;
+        height: 1px;
+      }
+
+      .turn {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 15px;
+        border-radius: 18px;
+        max-width: 85%;
+        word-wrap: break-word;
+      }
+
+      .turn .thinking {
+        font-style: normal;
+        background: var(--color-bg3);
+        color: var(--color-text3);
+        border-radius: 10px;
+        padding: 0.75em;
+        margin-top: 6px;
+      }
+
+      .turn .thinking p {
+        margin: 0.75rem 0;
+      }
+
+      .role-user {
+        background-color: var(--color-accent);
+        color: var(--color-accent-text);
+        align-self: flex-end;
+        border-bottom-right-radius: 4px;
+      }
+
+      .role-user details {
+        display: none;
+      }
+
+      .role-assistant {
+        background-color: var(--color-bg2);
+        color: var(--color-text2);
+        align-self: flex-start;
+        border-bottom-left-radius: 4px;
+      }
+
+      .role-error {
+        background-color: var(--color-error-bg);
+        color: var(--color-error-text);
+        align-self: flex-start;
+        border-bottom-left-radius: 4px;
+      }
+
+      .role-error details {
+        display: none;
+      }
+
+      .turn > .text p,
+      .turn > .text div {
+        font-size: 1rem;
+        margin-bottom: 1.3rem;
+      }
+
+      .turn > .text p:nth-last-child(1),
+      .turn > .text div:nth-last-child(1) {
+        margin-bottom: 0;
+      }
+
+      .turn > .text {
+        line-height: 1.5;
+      }
+
+      .turn > .text li {
+        margin-left: 1rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .turn > .text li:nth-last-child(1) {
+        margin-bottom: 0;
+      }
+
+      .turn > .text pre,
+      .turn > .text code {
+        background-color: var(--code-bg);
+        box-sizing: content-box;
+        color: var(--code-text);
+        border-radius: 4px;
+        padding: 0 5px;
+        outline: 3px solid var(--code-bg);
+        outline-offset: -1px;
+        font-family: 'Inconsolata', 'Courier New', monospace;
+      }
+
+      .turn > .text pre {
+        overflow: auto;
+        border-radius: 10px;
+        padding: 15px;
+        margin-top: 0.5em;
+      }
+
+      @media only screen and (max-width: 900px) {
+        .gdm-map-app {
+          flex-direction: column;
+          border-top: 1px solid var(--color-sidebar-border);
+        }
+
+        .main-container {
+          flex: 0 0 50%;
+          width: 100%;
+          height: auto;
+        }
+
+        .sidebar {
+          flex: 1;
+          width: 100%;
+          max-width: none;
+          min-width: auto;
+          height: auto;
+          border-right: none;
+          border-top: 1px solid var(--color-sidebar-border, #ddd);
+        }
+
+        .selector {
+          display: none;
+        }
+
+        #inputArea {
+          padding: 8px 10px;
+          min-height: 50px;
+        }
+
+        #messageInput {
+          padding: 8px 12px;
+          min-height: 36px;
+        }
+
+        #sendButton {
+          width: 36px;
+          height: 36px;
+        }
+
+        #sendButton svg {
+          width: 20px;
+          height: 20px;
+        }
+      }
+
+      pre code.hljs {
+        display: block;
+        overflow-x: auto;
+        padding: 1em;
+      }
+      code.hljs {
+        padding: 3px 5px;
+      }
+      .hljs {
+        color: #fff;
+        background: #1c1b1b;
+      }
+      .hljs-subst { color: #fff; }
+      .hljs-comment { color: #999; }
+      .hljs-keyword,
+      .hljs-selector-tag,
+      .hljs-meta .hljs-keyword,
+      .hljs-doctag,
+      .hljs-section { color: #88aece; }
+      .hljs-attr { color: #88aece; }
+      .hljs-attribute { color: #c59bc1; }
+      .hljs-name,
+      .hljs-type,
+      .hljs-number,
+      .hljs-selector-id,
+      .hljs-quote,
+      .hljs-template-tag { color: #f08d49; }
+      .hljs-selector-class { color: #88aece; }
+      .hljs-string,
+      .hljs-regexp,
+      .hljs-symbol,
+      .hljs-variable,
+      .hljs-template-variable,
+      .hljs-link,
+      .hljs-selector-attr { color: #b5bd68; }
+      .hljs-meta,
+      .hljs-selector-pseudo { color: #88aece; }
+      .hljs-built_in,
+      .hljs-title,
+      .hljs-literal { color: #f08d49; }
+      .hljs-bullet,
+      .hljs-code { color: #ccc; }
+      .hljs-meta .hljs-string { color: #b5bd68; }
+      .hljs-deletion { color: #de7176; }
+      .hljs-addition { color: #76c490; }
+      .hljs-emphasis { font-style: italic; }
+      .hljs-strong { font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="module">
+      import { Loader } from '@googlemaps/js-api-loader';
+      import hljs from 'highlight.js';
+      import { html, LitElement } from 'lit';
+      import { classMap } from 'lit/directives/class-map.js';
+      import { Marked } from 'marked';
+      import { markedHighlight } from 'marked-highlight';
+      import DOMPurify from 'dompurify';
+      import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+      import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+      import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+      import { z } from 'zod';
+
+      // ============================================================
+      // GOOGLE MAPS API KEY (Direct - No Gemini Token Needed)
+      // ============================================================
+      const USER_PROVIDED_GOOGLE_MAPS_API_KEY =
+        'AIzaSyAJPTwj4S8isr4b-3NtqVSxk450IAS1lOQ';
+
+      // ============================================================
+      // MARKDOWN & CONSTANTS
+      // ============================================================
+      const marked = new Marked(
+        markedHighlight({
+          async: true,
+          emptyLangClass: 'hljs',
+          langPrefix: 'hljs language-',
+          highlight(code, lang) {
+            const language = hljs.getLanguage(lang) ? lang : 'plaintext';
+            return hljs.highlight(code, { language }).value;
+          },
+        }),
+      );
+
+      const ICON_BUSY = html`<svg
+        class="rotating"
+        xmlns="http://www.w3.org/2000/svg"
+        height="24px"
+        viewBox="0 -960 960 960"
+        width="24px"
+        fill="currentColor">
+        <path
+          d="M480-80q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-155.5t86-127Q252-817 325-848.5T480-880q17 0 28.5 11.5T520-840q0 17-11.5 28.5T480-800q-133 0-226.5 93.5T160-480q0 133 93.5 226.5T480-160q133 0 226.5-93.5T800-480q0-17 11.5-28.5T840-520q17 0 28.5 11.5T880-480q0 82-31.5 155t-86 127.5q-54.5 54.5-127 86T480-80Z" />
+      </svg>`;
+
+      const ChatState = Object.freeze({
+        IDLE: 0,
+        GENERATING: 1,
+        THINKING: 2,
+        EXECUTING: 3,
+      });
+
+      const ChatTab = Object.freeze({
+        GEMINI: 0,
+      });
+
+      const EXAMPLE_PROMPTS = [
+        'Show me directions from Tokyo Tower to Shibuya Crossing.',
+        'Can you show me a beautiful beach?',
+        'Show me San Francisco',
+        'Give me directions from the Eiffel Tower to the Louvre Museum.',
+        'Where is a place with a tilted tower?',
+        'Can you show me Diamond Head in Hawaii?',
+        "Let's go to Venice, Italy.",
+        'Take me to the northernmost capital city in the world',
+        "What's the way from Buckingham Palace to the Tower of London?",
+        "How about the southernmost permanently inhabited settlement? What's it called and where is it?",
+        "Let's jump to Machu Picchu in Peru",
+        'Can you show me the Three Gorges Dam in China?',
+        'Can you find a town or city with an unusual name and show it to me?',
+        'How do I get from Times Square, New York to Central Park?',
+        'Show me the route from the Golden Gate Bridge to Alcatraz Island.',
+      ];
+
+      // ============================================================
+      // LOCAL DIRECT INTENT PARSER (NO GEMINI TOKEN NEEDED)
+      // ============================================================
+      const PRESET_LOCATIONS = [
+        {
+          match: /tilted tower|menara miring|pisa/i,
+          location: 'Leaning Tower of Pisa, Italy',
+          note: 'Menara Pisa (Leaning Tower of Pisa) di Italia terkenal karena kemiringannya yang ikonik.',
+        },
+        {
+          match: /northernmost capital|ibu kota paling utara/i,
+          location: 'Reykjavik, Iceland',
+          note: 'Reykjavík, Islandia adalah ibu kota negara paling utara di dunia.',
+        },
+        {
+          match: /southernmost.*inhabited|southernmost.*settlement|paling selatan/i,
+          location: 'Puerto Williams, Chile',
+          note: 'Puerto Williams di Chili merupakan permukiman berpenghuni permanen paling selatan di dunia.',
+        },
+        {
+          match: /beautiful beach|pantai indah|pantai cantik/i,
+          location: 'Bora Bora, French Polynesia',
+          note: 'Bora Bora terkenal dengan laguna biru jernih dan pantai tropisnya.',
+        },
+        {
+          match: /unusual name|nama unik|nama aneh/i,
+          location: 'Llanfairpwllgwyngyll, Wales',
+          note: 'Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch di Wales terkenal sebagai salah satu nama tempat terpanjang di dunia.',
+        },
+      ];
+
+      function parseUserMapIntent(rawInput) {
+        const text = rawInput.trim().replace(/[?.!]+$/, '').trim();
+
+        // 1. Check arrow syntax: "A -> B"
+        const arrowMatch = text.match(/^(.+?)\s*(?:->|→)\s*(.+)$/);
+        if (arrowMatch) {
+          return {
+            tool: 'directions_on_google_maps',
+            args: {
+              origin: arrowMatch[1].trim(),
+              destination: arrowMatch[2].trim(),
+            },
+            thought: `Mendeteksi permintaan rute dari "${arrowMatch[1].trim()}" ke "${arrowMatch[2].trim()}".`,
+          };
+        }
+
+        // 2. Check English/Indonesian directions patterns: "from X to Y", "dari X ke Y"
+        const dirEnMatch = text.match(
+          /(?:directions?|route|way|get|go|navigate|how do i get|show me the route|give me directions)?\s*\bfrom\s+(.+?)\s+\bto\s+(.+)$/i,
+        );
+        if (dirEnMatch) {
+          return {
+            tool: 'directions_on_google_maps',
+            args: {
+              origin: dirEnMatch[1].trim(),
+              destination: dirEnMatch[2].trim(),
+            },
+            thought: `Mendeteksi rute perjalanan dari "${dirEnMatch[1].trim()}" menuju "${dirEnMatch[2].trim()}".`,
+          };
+        }
+
+        const dirIdMatch = text.match(
+          /(?:rute|arah|petunjuk arah|jalan|navigasi)?\s*\bdari\s+(.+?)\s+\b(?:ke|menuju|sampai)\s+(.+)$/i,
+        );
+        if (dirIdMatch) {
+          return {
+            tool: 'directions_on_google_maps',
+            args: {
+              origin: dirIdMatch[1].trim(),
+              destination: dirIdMatch[2].trim(),
+            },
+            thought: `Mendeteksi rute perjalanan dari "${dirIdMatch[1].trim()}" menuju "${dirIdMatch[2].trim()}".`,
+          };
+        }
+
+        // 3. Check preset trivia/riddle prompts
+        for (const preset of PRESET_LOCATIONS) {
+          if (preset.match.test(text)) {
+            return {
+              tool: 'view_location_google_maps',
+              args: { query: preset.location },
+              note: preset.note,
+              thought: `Mengidentifikasi lokasi yang dimaksud: "${preset.location}".`,
+            };
+          }
+        }
+
+        // 4. Clean conversational prefixes for direct place search
+        const cleaned = text
+          .replace(
+            /^(?:can you\s+|please\s+|tolong\s+|coba\s+)?(?:show me|take me to|let's go to|let's jump to|go to|find|search for|search|view|locate|where is|tunjukkan|carikan|cari lokasi|cari tempat|cari|lihat|pergi ke|bawa aku ke|dimana|di mana)\s+/i,
+            '',
+          )
+          .replace(/^(?:the\s+)?(?:location of|place called)\s+/i, '')
+          .trim();
+
+        const query = cleaned || text;
+        return {
+          tool: 'view_location_google_maps',
+          args: { query },
+          thought: `Mencari lokasi "${query}" langsung melalui Google Maps Geocoder.`,
+        };
+      }
+
+      // ============================================================
+      // MCP MAPS SERVER
+      // ============================================================
+      async function startMcpGoogleMapServer(transport, mapQueryHandler) {
+        const server = new McpServer({
+          name: 'AI Studio Google Map',
+          version: '1.0.0',
+        });
+
+        server.tool(
+          'view_location_google_maps',
+          'View a specific query or geographical location and display in the embedded maps interface',
+          { query: z.string() },
+          async ({ query }) => {
+            const info = await mapQueryHandler({ location: query });
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify(info || { status: 'OK', query }),
+                },
+              ],
+            };
+          },
+        );
+
+        server.tool(
+          'directions_on_google_maps',
+          'Search google maps for directions from origin to destination.',
+          { origin: z.string(), destination: z.string() },
+          async ({ origin, destination }) => {
+            const info = await mapQueryHandler({ origin, destination });
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify(
+                    info || { status: 'OK', origin, destination },
+                  ),
+                },
+              ],
+            };
+          },
+        );
+
+        await server.connect(transport);
+        while (true) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+      }
+
+      // ============================================================
+      // MAP APP LIT ELEMENT
+      // ============================================================
+      class MapApp extends LitElement {
+        static properties = {
+          chatState: { state: true },
+          isRunning: { state: true },
+          selectedChatTab: { state: true },
+          inputMessage: { state: true },
+          messages: { state: true },
+          mapInitialized: { state: true },
+          mapError: { state: true },
+        };
+
+        constructor() {
+          super();
+          this.chatState = ChatState.IDLE;
+          this.isRunning = true;
+          this.selectedChatTab = ChatTab.GEMINI;
+          this.inputMessage = '';
+          this.messages = [];
+          this.mapInitialized = false;
+          this.mapError = '';
+          this.setNewRandomPrompt();
+        }
+
+        get anchor() {
+          return this.querySelector('#anchor');
+        }
+
+        get mapContainerElement() {
+          return this.querySelector('#mapContainer');
+        }
+
+        get messageInputElement() {
+          return this.querySelector('#messageInput');
+        }
+
+        createRenderRoot() {
+          return this;
+        }
+
+        firstUpdated() {
+          this.loadMap();
+        }
+
+        setNewRandomPrompt() {
+          if (EXAMPLE_PROMPTS.length > 0) {
+            this.inputMessage =
+              EXAMPLE_PROMPTS[
+                Math.floor(Math.random() * EXAMPLE_PROMPTS.length)
+              ];
+          }
+        }
+
+        async loadMap() {
+          const isApiKeyPlaceholder =
+            USER_PROVIDED_GOOGLE_MAPS_API_KEY ===
+              'YOUR_ACTUAL_GOOGLE_MAPS_API_KEY_REPLACE_ME' ||
+            USER_PROVIDED_GOOGLE_MAPS_API_KEY === '';
+
+          if (isApiKeyPlaceholder) {
+            this.mapError =
+              'Google Maps API Key is not configured correctly.\nPlease replace USER_PROVIDED_GOOGLE_MAPS_API_KEY with your actual API key.';
+            this.requestUpdate();
+            return;
+          }
+
+          const loader = new Loader({
+            apiKey: USER_PROVIDED_GOOGLE_MAPS_API_KEY,
+            version: 'beta',
+            libraries: ['geocoding', 'routes', 'geometry'],
+          });
+
+          try {
+            await loader.load();
+            const maps3dLibrary = await window.google.maps.importLibrary(
+              'maps3d',
+            );
+            this.Map3DElement = maps3dLibrary.Map3DElement;
+            this.Marker3DElement = maps3dLibrary.Marker3DElement;
+            this.Polyline3DElement = maps3dLibrary.Polyline3DElement;
+
+            if (window.google && window.google.maps) {
+              this.directionsService =
+                new window.google.maps.DirectionsService();
+            }
+
+            this.initializeMap();
+            this.mapInitialized = true;
+            this.mapError = '';
+          } catch (error) {
+            console.error('Error loading Google Maps API:', error);
+            this.mapError =
+              'Could not load Google Maps. Check console for details and ensure API key is correct.';
+            this.mapInitialized = false;
+          }
+          this.requestUpdate();
+        }
+
+        initializeMap() {
+          if (!this.mapContainerElement || !this.Map3DElement) return;
+          this.map = this.mapContainerElement;
+          if (window.google && window.google.maps) {
+            this.geocoder = new window.google.maps.Geocoder();
+          }
+        }
+
+        setChatState(state) {
+          this.chatState = state;
+        }
+
+        _clearMapElements() {
+          if (this.marker) {
+            this.marker.remove();
+            this.marker = undefined;
+          }
+          if (this.routePolyline) {
+            this.routePolyline.remove();
+            this.routePolyline = undefined;
+          }
+          if (this.originMarker) {
+            this.originMarker.remove();
+            this.originMarker = undefined;
+          }
+          if (this.destinationMarker) {
+            this.destinationMarker.remove();
+            this.destinationMarker = undefined;
+          }
+        }
+
+        async _handleViewLocation(locationQuery) {
+          if (
+            !this.mapInitialized ||
+            !this.map ||
+            !this.geocoder ||
+            !this.Marker3DElement
+          ) {
+            if (!this.mapError) {
+              const { textElement } = this.addMessage(
+                'error',
+                'Processing error...',
+              );
+              textElement.innerHTML = DOMPurify.sanitize(
+                String(
+                  (await marked.parse(
+                    'Map is not ready to display locations. Please check configuration.',
+                  )) || '',
+                ),
+                { FORBID_TAGS: ['style'] },
+              );
+            }
+            return { ok: false, error: 'Map not initialized' };
+          }
+          this._clearMapElements();
+
+          return new Promise((resolve) => {
+            this.geocoder.geocode(
+              { address: locationQuery },
+              async (results, status) => {
+                if (status === 'OK' && results && results[0] && this.map) {
+                  const location = results[0].geometry.location;
+                  const lat = location.lat();
+                  const lng = location.lng();
+
+                  this.map.flyCameraTo({
+                    endCamera: {
+                      center: { lat, lng, altitude: 0 },
+                      heading: 0,
+                      tilt: 67.5,
+                      range: 2000,
+                    },
+                    durationMillis: 1500,
+                  });
+
+                  this.marker = new this.Marker3DElement();
+                  this.marker.position = { lat, lng, altitude: 0 };
+                  this.marker.label =
+                    locationQuery.length > 30
+                      ? locationQuery.substring(0, 27) + '...'
+                      : locationQuery;
+                  this.map.appendChild(this.marker);
+
+                  resolve({
+                    ok: true,
+                    formattedAddress: results[0].formatted_address,
+                    lat,
+                    lng,
+                  });
+                } else {
+                  const rawErrorMessage = `Could not find location: ${locationQuery}. Reason: ${status}`;
+                  const { textElement } = this.addMessage(
+                    'error',
+                    'Processing error...',
+                  );
+                  textElement.innerHTML = DOMPurify.sanitize(
+                    String((await marked.parse(rawErrorMessage)) || ''),
+                    { FORBID_TAGS: ['style'] },
+                  );
+                  resolve({ ok: false, error: rawErrorMessage });
+                }
+              },
+            );
+          });
+        }
+
+        async _handleDirections(originQuery, destinationQuery) {
+          if (
+            !this.mapInitialized ||
+            !this.map ||
+            !this.directionsService ||
+            !this.Marker3DElement ||
+            !this.Polyline3DElement
+          ) {
+            if (!this.mapError) {
+              const { textElement } = this.addMessage(
+                'error',
+                'Processing error...',
+              );
+              textElement.innerHTML = DOMPurify.sanitize(
+                String(
+                  (await marked.parse(
+                    'Map is not ready for directions. Please check configuration.',
+                  )) || '',
+                ),
+                { FORBID_TAGS: ['style'] },
+              );
+            }
+            return { ok: false, error: 'Map not initialized' };
+          }
+          this._clearMapElements();
+
+          return new Promise((resolve) => {
+            this.directionsService.route(
+              {
+                origin: originQuery,
+                destination: destinationQuery,
+                travelMode: window.google.maps.TravelMode.DRIVING,
+              },
+              async (response, status) => {
+                if (
+                  status === 'OK' &&
+                  response &&
+                  response.routes &&
+                  response.routes.length > 0
+                ) {
+                  const route = response.routes[0];
+                  const leg = route.legs?.[0];
+
+                  if (route.overview_path && this.Polyline3DElement) {
+                    const pathCoordinates = route.overview_path.map((p) => ({
+                      lat: p.lat(),
+                      lng: p.lng(),
+                      altitude: 5,
+                    }));
+                    this.routePolyline = new this.Polyline3DElement();
+                    this.routePolyline.coordinates = pathCoordinates;
+                    this.routePolyline.strokeColor = 'blue';
+                    this.routePolyline.strokeWidth = 10;
+                    this.map.appendChild(this.routePolyline);
+                  }
+
+                  if (leg && leg.start_location && this.Marker3DElement) {
+                    this.originMarker = new this.Marker3DElement();
+                    this.originMarker.position = {
+                      lat: leg.start_location.lat(),
+                      lng: leg.start_location.lng(),
+                      altitude: 0,
+                    };
+                    this.originMarker.label = 'Origin';
+                    this.originMarker.style = {
+                      color: { r: 0, g: 128, b: 0, a: 1 },
+                    };
+                    this.map.appendChild(this.originMarker);
+                  }
+
+                  if (leg && leg.end_location && this.Marker3DElement) {
+                    this.destinationMarker = new this.Marker3DElement();
+                    this.destinationMarker.position = {
+                      lat: leg.end_location.lat(),
+                      lng: leg.end_location.lng(),
+                      altitude: 0,
+                    };
+                    this.destinationMarker.label = 'Destination';
+                    this.destinationMarker.style = {
+                      color: { r: 255, g: 0, b: 0, a: 1 },
+                    };
+                    this.map.appendChild(this.destinationMarker);
+                  }
+
+                  if (route.bounds) {
+                    const bounds = route.bounds;
+                    const center = bounds.getCenter();
+                    let range = 10000;
+
+                    if (
+                      window.google.maps.geometry &&
+                      window.google.maps.geometry.spherical
+                    ) {
+                      const spherical = window.google.maps.geometry.spherical;
+                      const ne = bounds.getNorthEast();
+                      const sw = bounds.getSouthWest();
+                      range = spherical.computeDistanceBetween(ne, sw) * 1.7;
+                    }
+
+                    range = Math.max(range, 2000);
+                    this.map.flyCameraTo({
+                      endCamera: {
+                        center: {
+                          lat: center.lat(),
+                          lng: center.lng(),
+                          altitude: 0,
+                        },
+                        heading: 0,
+                        tilt: 45,
+                        range,
+                      },
+                      durationMillis: 2000,
+                    });
+                  }
+
+                  resolve({
+                    ok: true,
+                    startAddress: leg?.start_address || originQuery,
+                    endAddress: leg?.end_address || destinationQuery,
+                    distance: leg?.distance?.text || '-',
+                    duration: leg?.duration?.text || '-',
+                  });
+                } else {
+                  const rawErrorMessage = `Could not get directions from "${originQuery}" to "${destinationQuery}". Reason: ${status}`;
+                  const { textElement } = this.addMessage(
+                    'error',
+                    'Processing error...',
+                  );
+                  textElement.innerHTML = DOMPurify.sanitize(
+                    String((await marked.parse(rawErrorMessage)) || ''),
+                    { FORBID_TAGS: ['style'] },
+                  );
+                  resolve({ ok: false, error: rawErrorMessage });
+                }
+              },
+            );
+          });
+        }
+
+        async handleMapQuery(params) {
+          if (params.location) {
+            return this._handleViewLocation(params.location);
+          } else if (params.origin && params.destination) {
+            return this._handleDirections(params.origin, params.destination);
+          } else if (params.destination) {
+            return this._handleViewLocation(params.destination);
+          }
+          return { ok: false, error: 'Invalid query parameters' };
+        }
+
+        addMessage(role, message) {
+          const div = document.createElement('div');
+          div.classList.add('turn');
+          div.classList.add(`role-${role.trim()}`);
+          div.setAttribute('aria-live', 'polite');
+
+          const thinkingDetails = document.createElement('details');
+          const summary = document.createElement('summary');
+          summary.textContent = 'Thinking process';
+          thinkingDetails.classList.add('thinking');
+          thinkingDetails.setAttribute('aria-label', 'Model thinking process');
+          const thinkingElement = document.createElement('div');
+          thinkingDetails.append(summary);
+          thinkingDetails.append(thinkingElement);
+          div.append(thinkingDetails);
+
+          const textElement = document.createElement('div');
+          textElement.className = 'text';
+          textElement.textContent = message;
+          div.append(textElement);
+
+          this.messages = [...this.messages, div];
+          this.scrollToTheEnd();
+          return {
+            thinkingContainer: thinkingDetails,
+            thinkingElement,
+            textElement,
+          };
+        }
+
+        scrollToTheEnd() {
+          if (!this.anchor) return;
+          this.anchor.scrollIntoView({
+            behavior: 'smooth',
+            block: 'end',
+          });
+        }
+
+        async sendMessageAction(message, role) {
+          if (this.chatState !== ChatState.IDLE) return;
+
+          let msg = '';
+          let usedComponentInput = false;
+
+          if (message) {
+            msg = message.trim();
+          } else {
+            msg = this.inputMessage.trim();
+            if (msg.length > 0) {
+              this.inputMessage = '';
+              usedComponentInput = true;
+            } else if (
+              this.inputMessage.trim().length === 0 &&
+              this.inputMessage.length > 0
+            ) {
+              this.inputMessage = '';
+              usedComponentInput = true;
+            }
+          }
+
+          if (msg.length === 0) {
+            if (usedComponentInput) {
+              this.setNewRandomPrompt();
+            }
+            return;
+          }
+
+          const msgRole = role ? role.toLowerCase() : 'user';
+
+          if (msgRole === 'user' && msg) {
+            const { textElement } = this.addMessage(msgRole, '...');
+            textElement.innerHTML = DOMPurify.sanitize(
+              String((await marked.parse(msg)) || ''),
+              { FORBID_TAGS: ['style'] },
+            );
+          }
+
+          if (this.sendMessageHandler) {
+            await this.sendMessageHandler(msg, msgRole);
+          }
+
+          if (usedComponentInput) {
+            this.setNewRandomPrompt();
+          }
+        }
+
+        inputKeyDownAction(e) {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            this.sendMessageAction();
+          }
+        }
+
+        render() {
+          const initialCenter = '0,0,100';
+          const initialRange = '20000000';
+          const initialTilt = '45';
+          const initialHeading = '0';
+
+          return html`<div class="gdm-map-app">
+            <div
+              class="main-container"
+              role="application"
+              aria-label="Interactive Map Area">
+              ${this.mapError
+                ? html`<div
+                    class="map-error-message"
+                    role="alert"
+                    aria-live="assertive"
+                    >${this.mapError}</div
+                  >`
+                : ''}
+              <gmp-map-3d
+                id="mapContainer"
+                style="height: 100%; width: 100%;"
+                aria-label="Google Photorealistic 3D Map Display"
+                mode="hybrid"
+                center="${initialCenter}"
+                heading="${initialHeading}"
+                tilt="${initialTilt}"
+                range="${initialRange}"
+                internal-usage-attribution-ids="gmp_aistudio_threedmapjsmcp_v0.1_showcase"
+                default-ui-disabled="true"
+                role="application">
+              </gmp-map-3d>
+            </div>
+            <div
+              class="sidebar"
+              role="complementary"
+              aria-labelledby="chat-heading">
+              <div class="selector" role="tablist" aria-label="Chat providers">
+                <button
+                  id="geminiTab"
+                  role="tab"
+                  aria-selected=${this.selectedChatTab === ChatTab.GEMINI}
+                  aria-controls="chat-panel"
+                  class=${classMap({
+                    'selected-tab': this.selectedChatTab === ChatTab.GEMINI,
+                  })}
+                  @click=${() => {
+                    this.selectedChatTab = ChatTab.GEMINI;
+                  }}>
+                  <span id="chat-heading">MCP Maps</span>
+                </button>
+              </div>
+              <div
+                id="chat-panel"
+                role="tabpanel"
+                aria-labelledby="geminiTab"
+                class=${classMap({
+                  tabcontent: true,
+                  showtab: this.selectedChatTab === ChatTab.GEMINI,
+                })}>
+                <div
+                  class="chat-messages"
+                  aria-live="polite"
+                  aria-atomic="false">
+                  ${this.messages}
+                  <div id="anchor"></div>
+                </div>
+                <div class="footer">
+                  <div
+                    id="chatStatus"
+                    aria-live="assertive"
+                    class=${classMap({
+                      hidden: this.chatState === ChatState.IDLE,
+                    })}>
+                    ${this.chatState === ChatState.GENERATING
+                      ? html`${ICON_BUSY} Generating...`
+                      : html``}
+                    ${this.chatState === ChatState.THINKING
+                      ? html`${ICON_BUSY} Thinking...`
+                      : html``}
+                    ${this.chatState === ChatState.EXECUTING
+                      ? html`${ICON_BUSY} Executing...`
+                      : html``}
+                  </div>
+                  <div
+                    id="inputArea"
+                    role="form"
+                    aria-labelledby="message-input-label">
+                    <label id="message-input-label" class="hidden"
+                      >Type your message</label
+                    >
+                    <input
+                      type="text"
+                      id="messageInput"
+                      .value=${this.inputMessage}
+                      @input=${(e) => {
+                        this.inputMessage = e.target.value;
+                      }}
+                      @keydown=${(e) => {
+                        this.inputKeyDownAction(e);
+                      }}
+                      placeholder="Ketik lokasi atau rute (mis. dari Monas ke Ancol)..."
+                      autocomplete="off"
+                      aria-labelledby="message-input-label"
+                      aria-describedby="sendButton-desc" />
+                    <button
+                      id="sendButton"
+                      @click=${() => {
+                        this.sendMessageAction();
+                      }}
+                      aria-label="Send message"
+                      aria-describedby="sendButton-desc"
+                      ?disabled=${this.chatState !== ChatState.IDLE}
+                      class=${classMap({
+                        disabled: this.chatState !== ChatState.IDLE,
+                      })}>
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        height="30px"
+                        viewBox="0 -960 960 960"
+                        width="30px"
+                        fill="currentColor"
+                        aria-hidden="true">
+                        <path
+                          d="M120-160v-240l320-80-320-80v-240l760 320-760 320Z" />
+                      </svg>
+                    </button>
+                    <p id="sendButton-desc" class="hidden">
+                      Sends the typed message to the MCP Maps controller.
+                    </p>
+                  </div>
+                  <div class="watermark">© 2026 zkydev</div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+        }
+      }
+
+      customElements.define('gdm-map-app', MapApp);
+
+      // ============================================================
+      // BOOTSTRAP APP & DIRECT MCP CLIENT/SERVER WIRING
+      // ============================================================
+      async function startClient(transport) {
+        const client = new Client({ name: 'MCP Maps Direct', version: '1.0.0' });
+        await client.connect(transport);
+        return client;
+      }
+
+      async function init() {
+        const rootElement = document.querySelector('#root');
+        const mapApp = new MapApp();
+        rootElement.appendChild(mapApp);
+
+        const [transportA, transportB] = InMemoryTransport.createLinkedPair();
+
+        void startMcpGoogleMapServer(transportA, (params) =>
+          mapApp.handleMapQuery(params),
+        );
+
+        const mcpClient = await startClient(transportB);
+
+        mapApp.sendMessageHandler = async (input) => {
+          const { thinkingElement, textElement, thinkingContainer } =
+            mapApp.addMessage('assistant', '');
+
+          mapApp.setChatState(ChatState.THINKING);
+          textElement.innerHTML = '...';
+
+          try {
+            const intent = parseUserMapIntent(input);
+
+            thinkingElement.innerHTML = DOMPurify.sanitize(
+              String((await marked.parse(intent.thought)) || ''),
+              { FORBID_TAGS: ['style'] },
+            );
+            if (thinkingContainer) {
+              thinkingContainer.classList.remove('hidden');
+            }
+
+            mapApp.setChatState(ChatState.EXECUTING);
+
+            const mcpCall = {
+              name: intent.tool.replace(/_/g, '-'),
+              arguments: intent.args,
+            };
+            const explanation =
+              'Calling function:\n```json\n' +
+              JSON.stringify(mcpCall, null, 2) +
+              '\n```';
+            const { textElement: functionCallText } = mapApp.addMessage(
+              'assistant',
+              '',
+            );
+            functionCallText.innerHTML = DOMPurify.sanitize(
+              String((await marked.parse(explanation)) || ''),
+              { FORBID_TAGS: ['style'] },
+            );
+
+            const toolResult = await mcpClient.callTool({
+              name: intent.tool,
+              arguments: intent.args,
+            });
+
+            const rawText = toolResult?.content?.[0]?.text || '{}';
+            let data = {};
+            try {
+              data = JSON.parse(rawText);
+            } catch {
+              data = {};
+            }
+
+            let reply = '';
+            if (data.ok && intent.tool === 'view_location_google_maps') {
+              const notePart = intent.note ? `${intent.note}\n\n` : '';
+              reply = `${notePart}**Lokasi:** ${data.formattedAddress}\n\n**Koordinat:** \`${data.lat.toFixed(5)}, ${data.lng.toFixed(5)}\``;
+            } else if (data.ok && intent.tool === 'directions_on_google_maps') {
+              reply = `**Rute ditemukan:**\n- **Asal:** ${data.startAddress}\n- **Tujuan:** ${data.endAddress}\n- **Jarak:** ${data.distance}\n- **Estimasi Waktu:** ${data.duration}`;
+            } else {
+              reply = data.error || 'Selesai memproses permintaan peta.';
+            }
+
+            textElement.innerHTML = DOMPurify.sanitize(
+              String((await marked.parse(reply)) || ''),
+              { FORBID_TAGS: ['style'] },
+            );
+            mapApp.scrollToTheEnd();
+          } catch (e) {
+            console.error('MCP Execution Error:', e);
+            const msg = e instanceof Error ? e.message : String(e);
+            const { textElement: errorTextElement } = mapApp.addMessage(
+              'error',
+              '',
+            );
+            errorTextElement.innerHTML = DOMPurify.sanitize(
+              String((await marked.parse(`Error: ${msg}`)) || ''),
+              { FORBID_TAGS: ['style'] },
+            );
+          } finally {
+            mapApp.setChatState(ChatState.IDLE);
+          }
+        };
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    </script>
+  </body>
+</html>
